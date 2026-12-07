@@ -1,0 +1,300 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Fake news checker</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600..800&family=Newsreader:opsz,wght@6..72,400..600&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --paper: #edf1f5;
+    --ink: #13203a;
+    --muted: #55627a;
+    --field: #ffffff;
+    --line: #c4cfdc;
+    --fake: #c8264b;
+    --real: #0c7f65;
+    --middle: #d6dbe4;
+    --focus: #2f6fed;
+    --button-text: #ffffff;
+    --display: "Bricolage Grotesque", "Segoe UI", system-ui, sans-serif;
+    --reading: "Newsreader", Georgia, "Times New Roman", serif;
+    color-scheme: light;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --paper: #0d1424;
+      --ink: #e8edf6;
+      --muted: #93a0b8;
+      --field: #151e33;
+      --line: #2a3652;
+      --fake: #ff6683;
+      --real: #38d3a8;
+      --middle: #3a4660;
+      --focus: #7aa2ff;
+      --button-text: #0d1424;
+      color-scheme: dark;
+    }
+  }
+
+  * { box-sizing: border-box; }
+  html { background: var(--paper); }
+  body {
+    margin: 0;
+    padding: 3rem 1.25rem 4rem;
+    background: var(--paper);
+    color: var(--ink);
+    font-family: var(--reading);
+    font-size: 1.0625rem;
+    line-height: 1.6;
+  }
+  main { max-width: 44rem; margin: 0 auto; }
+
+  h1 {
+    margin: 0 0 0.75rem;
+    font-family: var(--display);
+    font-size: clamp(2.1rem, 6vw, 3.4rem);
+    font-weight: 750;
+    line-height: 1.05;
+    letter-spacing: -0.03em;
+    text-wrap: balance;
+  }
+  .lead { margin: 0 0 2.5rem; max-width: 34rem; color: var(--muted); }
+
+  .field { margin-bottom: 1.25rem; }
+  .field-head { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 0.4rem; }
+  label, .count { font-family: var(--display); font-size: 0.95rem; font-weight: 600; }
+  .count { color: var(--muted); font-weight: 500; }
+
+  input, textarea {
+    width: 100%;
+    padding: 0.8rem 0.95rem;
+    border: 1.5px solid var(--line);
+    border-radius: 10px;
+    background: var(--field);
+    color: var(--ink);
+    font: inherit;
+    line-height: 1.55;
+  }
+  textarea { min-height: 11rem; resize: vertical; }
+  input::placeholder, textarea::placeholder { color: var(--muted); opacity: 0.75; }
+  input:focus-visible, textarea:focus-visible, button:focus-visible {
+    outline: 3px solid var(--focus);
+    outline-offset: 2px;
+  }
+
+  .actions { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 1.25rem; margin-top: 1.5rem; }
+  .primary {
+    padding: 0.8rem 1.6rem;
+    border: 0;
+    border-radius: 999px;
+    background: var(--ink);
+    color: var(--button-text);
+    font-family: var(--display);
+    font-size: 1rem;
+    font-weight: 650;
+    cursor: pointer;
+  }
+  .primary:disabled { opacity: 0.6; cursor: progress; }
+  .link {
+    padding: 0.25rem 0;
+    border: 0;
+    border-bottom: 1.5px solid var(--line);
+    background: none;
+    color: var(--ink);
+    font-family: var(--display);
+    font-size: 0.92rem;
+    font-weight: 550;
+    cursor: pointer;
+  }
+  .link:hover { border-bottom-color: var(--ink); }
+
+  .result { margin-top: 3rem; padding-top: 2rem; border-top: 1.5px solid var(--line); }
+
+  .meter { position: relative; padding: 1.2rem 0 0.2rem; }
+  .track {
+    position: relative;
+    height: 14px;
+    border-radius: 999px;
+    background: linear-gradient(90deg, var(--fake), var(--middle) 50%, var(--real));
+  }
+  .needle {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    width: 6px;
+    height: 40px;
+    border-radius: 3px;
+    background: var(--ink);
+    box-shadow: 0 0 0 3px var(--paper);
+    transform: translate(-50%, -50%);
+    opacity: 0.3;
+    transition: left 0.9s cubic-bezier(0.2, 0.9, 0.25, 1.1), opacity 0.3s;
+  }
+  .meter[data-state="done"] .needle { opacity: 1; }
+  .ends { display: flex; justify-content: space-between; margin-top: 0.7rem; font-family: var(--display); font-weight: 650; }
+  .ends .fake { color: var(--fake); }
+  .ends .real { color: var(--real); }
+
+  .verdict { margin: 1.25rem 0 0.25rem; font-family: var(--display); font-size: 1.9rem; font-weight: 750; letter-spacing: -0.02em; line-height: 1.15; }
+  .verdict[data-tone="fake"] { color: var(--fake); }
+  .verdict[data-tone="real"] { color: var(--real); }
+  .detail { margin: 0; }
+  .caveat { margin: 1.25rem 0 0; max-width: 36rem; color: var(--muted); font-size: 0.98rem; }
+  .error { margin: 1.25rem 0 0; color: var(--fake); font-weight: 500; }
+
+  @media (prefers-reduced-motion: reduce) {
+    .needle { transition: none; }
+  }
+</style>
+</head>
+<body>
+<main>
+  <h1>Paste a news story and see which way it leans.</h1>
+  <p class="lead">A text model trained on labelled fake and real articles reads the writing and gives its best guess. It doesn’t check facts.</p>
+
+  <form id="form" novalidate>
+    <div class="field">
+      <div class="field-head"><label for="title">Headline</label></div>
+      <input id="title" type="text" autocomplete="off" placeholder="Paste the headline">
+    </div>
+
+    <div class="field">
+      <div class="field-head">
+        <label for="text">Article text</label>
+        <span class="count" id="count">0 words</span>
+      </div>
+      <textarea id="text" placeholder="Paste the article here. Longer text gives a more reliable result."></textarea>
+    </div>
+
+    <div class="actions">
+      <button class="primary" id="go" type="submit">Analyze story</button>
+      <button class="link" type="button" data-sample="sensational">Try a sensational example</button>
+      <button class="link" type="button" data-sample="report">Try a news-report example</button>
+      <button class="link" type="button" id="clear">Clear</button>
+    </div>
+  </form>
+
+  <section class="result" aria-live="polite">
+    <div class="meter" id="meter" data-state="idle">
+      <div class="track"><span class="needle" id="needle"></span></div>
+      <div class="ends"><span class="fake">Fake</span><span class="real">Real</span></div>
+    </div>
+    <h2 class="verdict" id="verdict" style="margin-bottom:0.25rem">Your result will appear here.</h2>
+    <p class="detail" id="detail">Paste a story above and press Analyze story.</p>
+    <p class="error" id="error" role="alert" hidden></p>
+    <p class="caveat">The result reflects writing style learned from the training articles, not whether the claims are true. Check important stories with a trusted source.</p>
+  </section>
+</main>
+
+<script>
+  // Opened straight from disk? Talk to the local Flask server instead.
+  const API_URL = location.protocol === "file:" ? "http://127.0.0.1:5000/predict" : "/predict";
+
+  const SAMPLES = {
+    sensational: {
+      title: "SHOCKING: Secret documents EXPOSE what the government doesn't want you to know",
+      text: "Insiders reveal a hidden plan that the mainstream media refuses to report. Share this before it gets deleted! Sources close to the story say everything you were told is a lie, and the truth will leave you speechless."
+    },
+    report: {
+      title: "City council approves budget for road repairs",
+      text: "The city council voted 7-2 on Tuesday to approve a $14 million budget for road repairs. Council members said work will begin in the spring and focus on the most heavily used routes. A public hearing on the plan is scheduled for next month."
+    }
+  };
+
+  const $ = (id) => document.getElementById(id);
+  const titleEl = $("title"), textEl = $("text"), goBtn = $("go");
+  const meter = $("meter"), needle = $("needle");
+  const verdict = $("verdict"), detail = $("detail"), errorEl = $("error");
+
+  const wordCount = () => `${titleEl.value} ${textEl.value}`.split(/\s+/).filter(Boolean).length;
+  const updateCount = () => { $("count").textContent = `${textEl.value.split(/\s+/).filter(Boolean).length} words`; };
+  textEl.addEventListener("input", updateCount);
+
+  document.querySelectorAll("[data-sample]").forEach((btn) =>
+    btn.addEventListener("click", () => {
+      const s = SAMPLES[btn.dataset.sample];
+      titleEl.value = s.title;
+      textEl.value = s.text;
+      updateCount();
+    })
+  );
+
+  $("clear").addEventListener("click", () => {
+    titleEl.value = textEl.value = "";
+    updateCount();
+    meter.dataset.state = "idle";
+    needle.style.left = "50%";
+    verdict.textContent = "Your result will appear here.";
+    verdict.removeAttribute("data-tone");
+    detail.textContent = "Paste a story above and press Analyze story.";
+    errorEl.hidden = true;
+    titleEl.focus();
+  });
+
+  textEl.addEventListener("keydown", (e) => {
+    if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) $("form").requestSubmit();
+  });
+
+  function showError(message) {
+    errorEl.textContent = message;
+    errorEl.hidden = false;
+  }
+
+  // Score > 0 leans real, < 0 leans fake. Strength bands are simple rules of thumb.
+  function showResult({ label, score }) {
+    const size = Math.abs(score);
+    const direction = label === "REAL" ? 1 : -1;
+    const unsure = size < 0.2;
+
+    needle.style.left = `${50 + direction * Math.min(size / 2, 1) * 50}%`;
+    meter.dataset.state = "done";
+
+    if (unsure) {
+      verdict.textContent = "Too close to call";
+      verdict.removeAttribute("data-tone");
+      detail.textContent = "The writing has no clear lean either way. Try adding more of the article.";
+      return;
+    }
+    const strength = size < 0.7 ? "weak" : size < 1.4 ? "moderate" : "strong";
+    verdict.textContent = label === "REAL" ? "Leans real" : "Leans fake";
+    verdict.dataset.tone = label === "REAL" ? "real" : "fake";
+    detail.textContent = `The model’s signal is ${strength}.`;
+  }
+
+  $("form").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    errorEl.hidden = true;
+
+    if (wordCount() < 3) {
+      showError("Add a headline or a few sentences first, so the model has something to read.");
+      return;
+    }
+
+    goBtn.disabled = true;
+    goBtn.textContent = "Analyzing…";
+    try {
+      const res = await fetch(API_URL, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ title: titleEl.value.trim(), text: textEl.value.trim() })
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || "Something went wrong. Try again.");
+      showResult(data);
+    } catch (err) {
+      showError(
+        err instanceof TypeError
+          ? "Can’t reach the model. Start it with “python app.py”, then reload this page."
+          : err.message
+      );
+    } finally {
+      goBtn.disabled = false;
+      goBtn.textContent = "Analyze story";
+    }
+  });
+</script>
+</body>
+</html>
